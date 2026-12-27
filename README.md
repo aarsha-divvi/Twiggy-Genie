@@ -20,6 +20,7 @@ Twiggy Genie separates **conversational AI** from **authoritative commerce enfor
 - A **Remote Streamable HTTP MCP Server** (`/mcp`) built with `@modelcontextprotocol/sdk`, requiring Bearer-token authentication and exposing the **exact 8 MCP tools**.
 - **Deterministic Backend Guardrails** inside `@twiggy/shared` & `@twiggy/database` — never trusting the LLM alone for diet, allergen (fail-closed), budget, ₹2,000 high-value re-approval, closed-restaurant blocking, or single-use cryptographic `confirmation_id` validation.
 - A **Polished Next.js + Tailwind CSS + Lucide** three-section chat interface with streaming responses, visible MCP tool traces, live cart, order preview card, voice input, and MCP connection settings.
+- Live Demo: https://twiggy-genie-ouc1-topaz.vercel.app/
 
 ---
 
