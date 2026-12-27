@@ -1,0 +1,41 @@
+
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Twiggy Genie: Order Food from Any AI Assistant, Over MCP",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @twiggy/shared && npm run build -w @twiggy/database && npm run build -w @twiggy/mcp && npm run build -w @twiggy/agent && npm run build -w @twiggy/api && npm run build -w @twiggy/web",
+    "build:backend": "npm run build -w @twiggy/shared && npm run build -w @twiggy/database && npm run build -w @twiggy/mcp && npm run build -w @twiggy/agent && npm run build -w @twiggy/api",
+    "dev": "concurrently -k -n API,MCP,WEB -c blue,green,magenta \"npm run dev:api\" \"npm run dev:mcp\" \"npm run dev:web\"",
+    "db:generate": "npm run generate -w @twiggy/database",
+    "db:push": "npm run push -w @twiggy/database",
+    "db:migrate": "npm run migrate -w @twiggy/database",
+    "db:seed": "npm run seed -w @twiggy/database",
+    "dataset:validate": "tsx scripts/validate-dataset.ts",
+    "dev:api": "npm run dev -w @twiggy/api",
+    "dev:mcp": "npm run dev -w @twiggy/mcp",
+    "dev:web": "npm run dev -w @twiggy/web",
+    "start:api": "npm run start -w @twiggy/api",
+    "start:mcp": "npm run start -w @twiggy/mcp",
+    "start:web": "npm run start -w @twiggy/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "eval": "tsx scripts/eval.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

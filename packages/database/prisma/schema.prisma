@@ -1,0 +1,317 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  isEvalUser   Boolean  @default(false) @map("is_eval_user")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  profile       UserProfile?
+  addresses     Address[]
+  cart          Cart?
+  orders        Order[]
+  confirmations OrderConfirmation[]
+  conversations Conversation[]
+  preferences   UserPreference[]
+  groupCarts    GroupCart[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique @map("user_id")
+  diet            String   @default("veg") // veg | jain | eggetarian | nonveg
+  allergens       String[] @default([])
+  city            String   @default("Bengaluru")
+  budget          Float    @default(500)
+  spicePreference Int      @default(2) @map("spice_preference")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  label     String   @default("Home")
+  line1     String
+  city      String
+  lat       Float
+  lng       Float
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Restaurant {
+  id                   String   @id // Preserved dataset IDs: R001..R120
+  name                 String
+  city                 String
+  cuisine              String
+  description          String
+  sanitizedDescription String   @map("sanitized_description")
+  hasPromptInjection   Boolean  @default(false) @map("has_prompt_injection")
+  lat                  Float
+  lng                  Float
+  rating               Float
+  openHours            String   @map("open_hours")
+  isOpen               Boolean  @default(true) @map("is_open")
+  priceBand            Int      @map("price_band")
+  imageUrl             String?  @map("image_url")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  dishes Dish[]
+  carts  Cart[]
+  orders Order[]
+
+  @@index([city])
+  @@index([cuisine])
+  @@index([isOpen])
+  @@index([rating])
+  @@map("restaurants")
+}
+
+model Dish {
+  id               String   @id // Preserved dataset IDs: D0001..D3000
+  restaurantId     String   @map("restaurant_id")
+  name             String
+  cuisine          String
+  vegType          String   @map("veg_type") // veg | egg | nonveg
+  jainFriendly     Boolean  @default(false) @map("jain_friendly")
+  spiceLevel       Int      @map("spice_level") // 0..5
+  allergens        String[] @default([])
+  allergensUnknown Boolean  @default(false) @map("allergens_unknown")
+  price            Float
+  prepMinutes      Int      @map("prep_minutes")
+  rating           Float?
+  isAvailable      Boolean  @default(true) @map("is_available")
+  imageUrl         String?  @map("image_url")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  groupCartItems GroupCartItem[]
+
+  @@index([restaurantId])
+  @@index([vegType])
+  @@index([jainFriendly])
+  @@index([price])
+  @@index([spiceLevel])
+  @@map("dishes")
+}
+
+model Cart {
+  id           String   @id @default(cuid())
+  userId       String   @unique @map("user_id")
+  restaurantId String?  @map("restaurant_id")
+  version      Int      @default(1)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  items      CartItem[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String   @map("cart_id")
+  dishId    String   @map("dish_id")
+  quantity  Int
+  unitPrice Float    @map("unit_price")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish Dish @relation(fields: [dishId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, dishId])
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+model OrderConfirmation {
+  id                 String    @id @default(cuid())
+  confirmationToken  String    @unique @map("confirmation_token") // Unpredictable crypto token returned to client
+  userId             String    @map("user_id")
+  cartVersion        Int       @map("cart_version")
+  cartHash           String    @map("cart_hash")
+  restaurantId       String    @map("restaurant_id")
+  snapshotJson       Json      @map("snapshot_json")
+  subtotal           Float
+  deliveryFee        Float     @map("delivery_fee")
+  total              Float
+  etaMinutes         Int       @map("eta_minutes")
+  requiresHighValue  Boolean   @default(false) @map("requires_high_value")
+  status             String    @default("PENDING") // PENDING | USED | EXPIRED | INVALIDATED
+  expiresAt          DateTime  @map("expires_at")
+  usedAt             DateTime? @map("used_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order?
+
+  @@index([userId, status])
+  @@index([expiresAt])
+  @@map("order_confirmations")
+}
+
+model Order {
+  id                  String   @id @default(cuid())
+  orderNumber         String   @unique @map("order_number")
+  userId              String   @map("user_id")
+  restaurantId        String   @map("restaurant_id")
+  confirmationId      String   @unique @map("confirmation_id")
+  status              String   @default("PLACED") // PLACED | ACCEPTED | PREPARING | OUT_FOR_DELIVERY | DELIVERED | CANCELLED
+  subtotal            Float
+  deliveryFee         Float    @map("delivery_fee")
+  taxes               Float    @default(0)
+  total               Float
+  etaMinutes          Int      @map("eta_minutes")
+  distanceKm          Float    @map("distance_km")
+  deliveryAddressLine String   @map("delivery_address_line")
+  deliveryCity        String   @map("delivery_city")
+  deliveryNote        String?  @map("delivery_note")
+  cancelledReason     String?  @map("cancelled_reason")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant    Restaurant           @relation(fields: [restaurantId], references: [id])
+  confirmation  OrderConfirmation    @relation(fields: [confirmationId], references: [id])
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String @map("order_id")
+  dishId    String @map("dish_id")
+  dishName  String @map("dish_name")
+  quantity  Int
+  unitPrice Float  @map("unit_price")
+  lineTotal Float  @map("line_total")
+  vegType   String @map("veg_type")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish  @relation(fields: [dishId], references: [id])
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(cuid())
+  orderId   String   @map("order_id")
+  status    String
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  title     String   @default("New Food Chat")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId, updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String   @map("conversation_id")
+  role           String   // user | assistant
+  content        String
+  toolTraces     Json?    @map("tool_traces")
+  orderPreview   Json?    @map("order_preview")
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model UserPreference {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  key       String
+  value     String
+  weight    Float    @default(1)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@map("user_preferences")
+}
+
+// Bonus: Group ordering shared cart
+model GroupCart {
+  id           String   @id @default(cuid())
+  shareCode    String   @unique @map("share_code")
+  hostUserId   String   @map("host_user_id")
+  title        String   @default("Team Lunch Order")
+  restaurantId String?  @map("restaurant_id")
+  isLocked     Boolean  @default(false) @map("is_locked")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  host  User            @relation(fields: [hostUserId], references: [id], onDelete: Cascade)
+  items GroupCartItem[]
+
+  @@map("group_carts")
+}
+
+model GroupCartItem {
+  id          String   @id @default(cuid())
+  groupCartId String   @map("group_cart_id")
+  memberName  String   @map("member_name")
+  dishId      String   @map("dish_id")
+  quantity    Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  groupCart GroupCart @relation(fields: [groupCartId], references: [id], onDelete: Cascade)
+  dish      Dish      @relation(fields: [dishId], references: [id], onDelete: Cascade)
+
+  @@index([groupCartId])
+  @@map("group_cart_items")
+}
